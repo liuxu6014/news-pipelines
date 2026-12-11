@@ -21,12 +21,7 @@ run_reports/
 
 # 本地工具和代理运行产物
 .codegraph/
-.codex/mcp/
-.codex/skills/**/node_modules/
-.codex/skills/**/.venv/
-.codex/skills/**/__pycache__/
-.codex/skills/**/build/
-.codex/skills/**/dist/
+.codex/
 
 # 抓取产出
 output.json

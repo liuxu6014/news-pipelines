@@ -218,15 +218,13 @@ git diff --check -- README.md AGENTS.md docs
 - `uv.lock`
 - `Dockerfile`
 - `.github/workflows/`
-- `.codex/config.toml`，仅当团队确实共享项目 MCP 注册表
-- `.codex/skills/`，仅当团队确实共享这些项目专用 skills
 
 禁止提交：
 
 - `.env`
 - `.venv/`
 - `.codegraph/`
-- `.codex/mcp/`
+- `.codex/`
 - `run_state/`
 - `run_reports/`
 - `.scrapy/`
