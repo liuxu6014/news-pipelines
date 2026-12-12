@@ -79,7 +79,7 @@ class KafkaNewsConsumerTests(unittest.TestCase):
 
         pipeline.close_spider()
 
-    def test_map_message_requires_content_and_content_md(self):
+    def test_map_message_requires_content_or_content_md(self):
         base = {
             "title": "标题",
             "url": "https://example.com/a",
@@ -91,10 +91,11 @@ class KafkaNewsConsumerTests(unittest.TestCase):
 
         self.assertIsNotNone(NewsArticlesPipeline.map_message(base))
 
-        # content 不再回退 content_md，缺 content 直接跳过
-        self.assertIsNone(NewsArticlesPipeline.map_message({**base, "content": ""}))
+        # content 与 content_md 有其一即可；只有二者都缺才跳过
+        self.assertIsNotNone(NewsArticlesPipeline.map_message({**base, "content": ""}))
+        self.assertIsNotNone(NewsArticlesPipeline.map_message({**base, "content_md": ""}))
         self.assertIsNone(
-            NewsArticlesPipeline.map_message({k: v for k, v in base.items() if k != "content"})
+            NewsArticlesPipeline.map_message({**base, "content": "", "content_md": ""})
         )
 
 

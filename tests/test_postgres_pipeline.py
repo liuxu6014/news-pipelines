@@ -68,19 +68,31 @@ class NewsArticlesPipelineTests(unittest.TestCase):
             "site_name": "测试站点",
         }
 
-        for field in ("title", "url", "content_md", "content", "site_name"):
+        # title / url / site_name 缺失仍跳过
+        for field in ("title", "url", "site_name"):
             self.assertIsNone(NewsArticlesPipeline.map_message({**base, field: ""}))
             self.assertIsNone(
                 NewsArticlesPipeline.map_message({k: v for k, v in base.items() if k != field})
             )
 
-        # ctime 非法（<=0 / 非数字）也视为缺失
-        self.assertIsNone(NewsArticlesPipeline.map_message({**base, "ctime": 0}))
-        self.assertIsNone(NewsArticlesPipeline.map_message({**base, "ctime": -1}))
-        self.assertIsNone(NewsArticlesPipeline.map_message({**base, "ctime": "not-a-number"}))
+        # content 与 content_md 有其一即可；只有二者都缺才跳过
         self.assertIsNone(
-            NewsArticlesPipeline.map_message({k: v for k, v in base.items() if k != "ctime"})
+            NewsArticlesPipeline.map_message({**base, "content": "", "content_md": ""})
         )
+        self.assertIsNotNone(NewsArticlesPipeline.map_message({**base, "content": ""}))
+        self.assertIsNotNone(NewsArticlesPipeline.map_message({**base, "content_md": ""}))
+
+        # ctime 缺失 / 非法不再跳过，published_at 落为 NULL
+        self.assertIsNone(NewsArticlesPipeline.map_message({**base, "ctime": 0})["published_at"])
+        self.assertIsNone(NewsArticlesPipeline.map_message({**base, "ctime": -1})["published_at"])
+        self.assertIsNone(
+            NewsArticlesPipeline.map_message({**base, "ctime": "not-a-number"})["published_at"]
+        )
+        undated = NewsArticlesPipeline.map_message(
+            {k: v for k, v in base.items() if k != "ctime"}
+        )
+        self.assertIsNotNone(undated)
+        self.assertIsNone(undated["published_at"])
 
     def test_connection_kwargs_use_dbname(self):
         pipeline = NewsArticlesPipeline(
