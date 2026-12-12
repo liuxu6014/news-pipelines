@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import logging
 import re
 import time
 from datetime import UTC, datetime
@@ -831,3 +832,81 @@ class NewsArticlesPipeline(_BaseItemPipeline):
             "password": self.password,
             "connect_timeout": self.connect_timeout,
         }
+
+
+class KafkaProducerPipeline:
+    """Publish normalized Scrapy items to the ``news_pipeline`` Kafka topic.
+
+    Enabled by ``KAFKA_ENABLED=1``. Each item is mapped via
+    :func:`app.runtime.kafka_producer.item_to_message` and published to Kafka,
+    where :class:`app.runtime.kafka_consumer.KafkaNewsConsumer` reads it into the
+    ``news_articles`` PostgreSQL table. Items missing title/url are skipped
+    (mirroring the consumer's ``missing_title_or_url`` skip), and the consumer
+    dedupes on ``md5(url)``.
+    """
+
+    LABEL = "kafka_producer"
+
+    def __init__(self, enabled=False, producer=None, logger=None):
+        self.enabled = enabled
+        self.producer = producer
+        self.logger = logger or logging.getLogger(__name__)
+        self.published = 0
+        self.skipped = 0
+
+    @classmethod
+    def from_settings(cls, settings, stats=None):
+        from app.runtime.kafka_producer import KafkaNewsProducer
+
+        enabled = settings.getbool("KAFKA_ENABLED", False)
+        producer = None
+        if enabled:
+            producer = KafkaNewsProducer(
+                bootstrap_servers=settings.get("KAFKA_BOOTSTRAP_SERVERS") or "localhost:9092",
+                topic=settings.get("KAFKA_TOPIC") or "news_pipeline",
+                security_protocol=settings.get("KAFKA_SECURITY_PROTOCOL") or None,
+                sasl_mechanism=settings.get("KAFKA_SASL_MECHANISM") or None,
+                sasl_username=settings.get("KAFKA_SASL_USERNAME") or None,
+                sasl_password=settings.get("KAFKA_SASL_PASSWORD") or None,
+            )
+        return cls(enabled=enabled, producer=producer)
+
+    @classmethod
+    def from_crawler(cls, crawler):
+        return cls.from_settings(crawler.settings, stats=getattr(crawler, "stats", None))
+
+    def open_spider(self, spider):
+        if not self.enabled or self.producer is None:
+            return
+        self.producer.open()
+        self._log(spider, "info", "KAFKA producer enabled: topic=%s", self.producer.topic)
+
+    def process_item(self, item, spider):
+        if not self.enabled:
+            return item
+        from app.runtime.kafka_producer import item_to_message
+
+        message = item_to_message(item)
+        if message is None:
+            self.skipped += 1
+            return item
+        self.producer.publish(message)
+        self.published += 1
+        return item
+
+    def close_spider(self, spider):
+        if self.producer is not None:
+            self.producer.close()
+        self._log(
+            spider,
+            "info",
+            "KAFKA_PRODUCER_SUMMARY published=%s skipped=%s",
+            self.published,
+            self.skipped,
+        )
+
+    @staticmethod
+    def _log(spider, level, message, *args):
+        logger = getattr(spider, "logger", None)
+        if logger and hasattr(logger, level):
+            getattr(logger, level)(message, *args)

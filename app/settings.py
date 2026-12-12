@@ -99,6 +99,7 @@ EXTENSIONS = {
 
 ITEM_PIPELINES = {
     "app.pipelines.ScrapyTemplatePipeline": 300,
+    "app.pipelines.KafkaProducerPipeline": 700,
     "app.pipelines.MySQLItemPipeline": 850,
 }
 
@@ -163,6 +164,7 @@ PG_MAX_FAILED_BATCHES = _env_int("PG_MAX_FAILED_BATCHES", 20, min_value=0)
 PG_RETRY_TIMES = _env_int("PG_RETRY_TIMES", 0, min_value=0)
 PG_RETRY_BACKOFF_SECONDS = float(os.getenv("PG_RETRY_BACKOFF_SECONDS", "1.0"))
 
+KAFKA_ENABLED = _env_bool("KAFKA_ENABLED", False)
 KAFKA_BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "")
 KAFKA_TOPIC = os.getenv("KAFKA_TOPIC", "news_pipeline")
 KAFKA_GROUP_ID = os.getenv("KAFKA_GROUP_ID", "news-pipelines-rss-consumer")
