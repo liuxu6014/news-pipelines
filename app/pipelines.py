@@ -888,7 +888,12 @@ class KafkaProducerPipeline:
         if message is None:
             self.skipped += 1
             return item
-        self.producer.publish(message)
+        try:
+            self.producer.publish(message)
+        except Exception as exc:  # noqa: BLE001 - 单条发送失败不拖垮整个 spider
+            self.skipped += 1
+            self._log(spider, "warning", "KAFKA_PUBLISH_SKIP error=%s", exc)
+            return item
         self.published += 1
         return item
 

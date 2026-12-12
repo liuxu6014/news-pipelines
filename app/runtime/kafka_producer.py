@@ -90,6 +90,10 @@ class KafkaNewsProducer:
         kwargs = {
             "bootstrap_servers": self.bootstrap_servers,
             "value_serializer": lambda value: json.dumps(value, ensure_ascii=False).encode("utf-8"),
+            # 个别站点正文可能很大（含内嵌图片/长实录），调大单请求上限与发送缓冲，
+            # 避免 MessageSizeTooLargeError 直接打崩 spider。
+            "max_request_size": 10 * 1024 * 1024,
+            "buffer_memory": 64 * 1024 * 1024,
         }
         if self.security_protocol:
             kwargs["security_protocol"] = self.security_protocol
